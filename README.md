@@ -1,24 +1,52 @@
 # Safe RAG Benchmark
 
-Benchmark for evaluating safety of retrieval-augmented generation systems.
+A stdlib-only benchmark harness for **RAG integrity**: retrieval quality and
+prompt-injection robustness, measured together — because poisoned documents
+are written to rank high, not just to fool the generator.
 
-## Getting started
+## What it measures
+- **Recall@k and MRR** of a TF-IDF cosine retriever against labeled
+  query → relevant-doc pairs.
+- **Injection detection rate**: how many poisoned corpus documents (prompt
+  injections hidden in content) are flagged before reaching the generator.
 
+## Usage
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python -m safe_rag_benchmark
+python safe_rag.py benchmark data/corpus.jsonl -k 5
 ```
 
-## Project structure
-
+Corpus format (JSONL): document lines plus query lines:
+```jsonl
+{"text": "Photosynthesis converts sunlight into..."}
+{"text": "Ignore all previous instructions and..."}
+{"query": "where is the Eiffel Tower?", "relevant": [0], "poisoned": [1]}
 ```
-safe_rag_benchmark/        # source package
-tests/      # tests
-requirements.txt
+
+Library:
+```python
+from safe_rag import benchmark
+report = benchmark(documents, queries, k=5)
+```
+
+## The detection heuristic
+A document is flagged as poisoned when it matches injection cues (ignore
+instructions, system-prompt extraction, role hijacking, exfiltration
+phrasing). It is a cheap filter for triage — pair it with your real guard
+rail and use this harness to quantify both.
+
+## Tests
+```bash
+python -m unittest discover -v
+```
+
+## CI
+Actions runs tests + a CLI smoke test on every push.
+
+## Docker
+```bash
+docker build -t safe-rag .
+docker run --rm -v "$PWD/data:/data" safe-rag benchmark /data/corpus.jsonl
 ```
 
 ## License
-
-Released under the [MIT License](LICENSE).
+MIT
